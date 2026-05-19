@@ -4,6 +4,8 @@ import helmet from 'helmet';
 import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import morgan from 'morgan';
+import path from 'path';
+import fs from 'fs';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 import { config } from './config';
@@ -68,7 +70,11 @@ const start = async () => {
     credentials: true,
   }));
   app.use(express.json({ limit: '10mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '10mb' }));
   app.use(morgan('dev'));
+
+  // Serve uploaded files
+  app.use('/uploads', express.static(path.join(__dirname, '../../uploads')));
 
   // Rate limiting for auth endpoints (skill: nodejs-backend-patterns)
   const authLimiter = rateLimit({

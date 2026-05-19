@@ -65,7 +65,8 @@ type CartAction =
   | { type: 'REMOVE_ITEM'; payload: string }
   | { type: 'UPDATE_QTY'; payload: { cartKey: string; quantity: number } }
   | { type: 'UPDATE_NOTES'; payload: { cartKey: string; notes: string } }
-  | { type: 'CLEAR' };
+  | { type: 'CLEAR' }
+  | { type: 'RESTORE'; payload: CartItem[] };
 
 function cartReducer(state: CartState, action: CartAction): CartState {
   switch (action.type) {
@@ -84,6 +85,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       items: state.items.map(i => i.cartKey === action.payload.cartKey ? { ...i, notes: action.payload.notes } : i),
     };
     case 'CLEAR': return { items: [] };
+    case 'RESTORE': return { items: action.payload };
     default: return state;
   }
 }
@@ -203,7 +205,24 @@ function PosPageContent() {
     return () => clearTimeout(t);
   }, [customerQuery]);
 
-  // --- Cart ---
+  // --- Cart Persistence ---
+  useEffect(() => {
+    const saved = sessionStorage.getItem('pos_cart');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed.items && Array.isArray(parsed.items)) {
+          dispatch({ type: 'RESTORE', payload: parsed.items });
+        }
+      } catch {}
+    }
+  }, []);
+
+  useEffect(() => {
+    if (cart.items.length > 0) {
+      sessionStorage.setItem('pos_cart', JSON.stringify(cart));
+    }
+  }, [cart]);
   const filteredProducts = products.filter(p => {
     if (!p.active) return false;
     if (search) return p.name.toLowerCase().includes(search.toLowerCase());
@@ -271,6 +290,7 @@ function PosPageContent() {
       };
       await api.post('/orders', body);
       dispatch({ type: 'CLEAR' });
+      sessionStorage.removeItem('pos_cart');
       setDiscount(0);
       setOrderNotes('');
       setSelectedCustomer(null);

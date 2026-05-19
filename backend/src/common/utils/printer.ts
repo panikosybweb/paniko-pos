@@ -36,7 +36,7 @@ function buildReceiptText(data: {
   notes?: string;
   orderType: string;
 }): Buffer {
-  const fmt = (n: number) => '$' + Math.round(n).toLocaleString('es-CO').slice(0, 10);
+  const fmt = (n: number) => Math.round(n).toLocaleString('es-CO');
 
   const orderTypeLabel: Record<string, string> = {
     DINE_IN: 'Comer aqui',
@@ -51,10 +51,13 @@ function buildReceiptText(data: {
     NEQUI: 'Nequi',
   };
 
+  const WIDTH = 32;
+  const sep = '================================';
+
   const line = (left: string, right: string): string => {
     const l = left.slice(0, 16);
     const r = right.slice(0, 12);
-    return l.padEnd(WIDTH - r.length, ' ').slice(0, WIDTH) + r;
+    return l.padEnd(WIDTH - r.length, ' ') + r;
   };
 
   const center = (text: string): string => {
@@ -63,10 +66,9 @@ function buildReceiptText(data: {
     return ' '.repeat(spaces) + t;
   };
 
-  const sep = '================================';
-
   let out = '';
 
+  // Reset printer and set centered alignment for header
   out += ESC + '@';
   out += ESC + 'a' + '\x01';
   out += sep + '\n';
@@ -75,41 +77,58 @@ function buildReceiptText(data: {
   out += ESC + 'a' + '\x00';
 
   out += sep + '\n';
-  out += `#${data.orderNumber.slice(-6)}  ${data.date}\n`;
+  out += `#${data.orderNumber.slice(-6)}  ${data.date} ${data.time}\n`;
   out += `${orderTypeLabel[data.orderType] || data.orderType} | ${payMethodLabel[data.paymentMethod] || data.paymentMethod}\n`;
   out += sep + '\n';
 
+  // Products - single line format: "2x Producto........$45,000"
   for (const item of data.items) {
     const lineTotal = item.unitPrice * item.quantity + (item.extras || []).reduce((s, e) => s + e.price * (e.quantity || 1), 0);
-    const name = item.name.slice(0, 24);
-    out += `${item.quantity}x ${name}\n`;
-    out += ' '.repeat(23) + fmt(lineTotal) + '\n';
+    const name = item.name.slice(0, 18);
+    const qty = `${item.quantity}x`;
+    const priceStr = `$${fmt(lineTotal)}`;
+    const availableSpace = WIDTH - qty.length - 1 - priceStr.length;
+    const dotsCount = Math.max(1, availableSpace - name.length);
+    const dottedLine = name + '.'.repeat(dotsCount);
+    out += qty + ' ' + dottedLine.slice(0, availableSpace) + priceStr + '\n';
 
     if (item.variantName) {
-      out += `   (${item.variantName.slice(0, 18)})\n`;
+      out += '   (' + item.variantName.slice(0, 18) + ')\n';
     }
     if (item.notes) {
-      out += `   *${item.notes.slice(0, 24)}\n`;
+      out += '   *' + item.notes.slice(0, 26) + '\n';
+    }
+    if (item.extras && item.extras.length > 0) {
+      for (const extra of item.extras) {
+        const extraQty = extra.quantity && extra.quantity > 1 ? ` x${extra.quantity}` : '';
+        out += '   + ' + extra.name.slice(0, 16) + extraQty + '\n';
+      }
     }
   }
 
   out += sep + '\n';
-  out += line('Subtotal:', fmt(data.subtotal)) + '\n';
-  if (data.discount > 0) out += line('Descuento:', '-' + fmt(data.discount)) + '\n';
-  if (data.serviceCharge > 0) out += line('Servicio:', fmt(data.serviceCharge)) + '\n';
-  if (data.cardSurcharge > 0) out += line('Recargo:', fmt(data.cardSurcharge)) + '\n';
+  out += line('Subtotal:', '$' + fmt(data.subtotal)) + '\n';
+  if (data.discount > 0) out += line('Descuento:', '-$' + fmt(data.discount)) + '\n';
+  if (data.serviceCharge > 0) out += line('Servicio:', '$' + fmt(data.serviceCharge)) + '\n';
+  if (data.cardSurcharge > 0) out += line('Recargo:', '$' + fmt(data.cardSurcharge)) + '\n';
   out += sep + '\n';
-  out += line('TOTAL:', fmt(data.total)) + '\n';
-  if (data.amountReceived && data.amountReceived > 0) out += line('Recibido:', fmt(data.amountReceived)) + '\n';
-  if (data.change && data.change > 0) out += line('Cambio:', fmt(data.change)) + '\n';
-  out += sep + '\n';
+  out += line('TOTAL:', '$' + fmt(data.total)) + '\n';
+  if (data.amountReceived && data.amountReceived > 0) out += line('Recibido:', '$' + fmt(data.amountReceived)) + '\n';
+  if (data.change && data.change > 0) out += line('Cambio:', '$' + fmt(data.change)) + '\n';
 
+  if (data.customerName) {
+    out += sep + '\n';
+    out += 'Cliente: ' + data.customerName.slice(0, 20) + '\n';
+    if (data.customerPhone) out += 'Tel: ' + data.customerPhone.slice(0, 20) + '\n';
+  }
+
+  out += sep + '\n';
   out += ESC + 'a' + '\x01';
   out += center('GRACIAS POR SU VISITA!') + '\n';
   out += ESC + 'a' + '\x00';
 
-  out += '\n';
-  out += GS + 'V' + '\x00';
+  // Cut paper
+  out += '\n' + GS + 'V' + '\x00';
 
   return Buffer.from(out, 'latin1');
 }
