@@ -1,0 +1,93 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+@layer base {
+  * { @apply border-paniko-border; }
+  body { @apply bg-white text-paniko-text font-sans antialiased; }
+}
+
+@layer components {
+  .glass {
+    @apply bg-white/80 backdrop-blur-xl border border-paniko-border/50;
+  }
+  .glass-hover {
+    @apply hover:bg-paniko-surface2/80 hover:border-paniko-border transition-all duration-300;
+  }
+  .card-premium {
+    @apply bg-white rounded-2xl border border-paniko-border/50 shadow-sm;
+  }
+  .btn-primary {
+    @apply bg-paniko text-white px-6 py-3 rounded-xl font-semibold hover:bg-paniko-light active:scale-[0.98] transition-all duration-200 shadow-glow;
+  }
+  .btn-secondary {
+    @apply bg-paniko-surface2 text-paniko-text px-6 py-3 rounded-xl font-semibold hover:bg-paniko-border hover:text-paniko active:scale-[0.98] transition-all duration-200 border border-paniko-border;
+  }
+  .btn-ghost {
+    @apply text-paniko-muted px-4 py-2 rounded-xl hover:bg-paniko-surface2 hover:text-paniko-text active:scale-[0.98] transition-all duration-200;
+  }
+  .input-premium {
+    @apply w-full bg-paniko-surface2 border border-paniko-border rounded-xl px-4 py-3 text-paniko-text placeholder:text-paniko-muted/50 focus:outline-none focus:border-paniko focus:ring-1 focus:ring-paniko/50 transition-all duration-200;
+  }
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border;
+  }
+}
+
+/* Smooth scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Pulse animation for loading states */
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(128, 3, 176, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(128, 3, 176, 0); }
+}
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+/* Slide up animation */
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-slide-up {
+  animation: slide-up 0.3s ease-out;
+}
+
+/* Fade in animation */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out;
+}
+
+/* Print styles */
+@media print {
+  body { background: white !important; }
+  .no-print { display: none !important; }
+}

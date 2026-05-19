@@ -1,0 +1,493 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  CASHIER
+  KITCHEN
+  DELIVERY
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  TRANSFER
+  NEQUI
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+}
+
+enum InventoryMovementType {
+  IN
+  OUT
+  ADJUSTMENT
+  PURCHASE
+  LOSS
+  CORRECTION
+}
+
+enum AlertLevel {
+  LOW
+  OUT
+  CRITICAL
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+}
+
+model User {
+  id        String    @id @default(cuid())
+  name      String
+  email     String    @unique
+  password  String
+  role      UserRole  @default(CASHIER)
+  pinCode   String?
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  orders      Order[]
+  movements      InventoryMovement[]
+  activities     Activity[]
+  dailyClosesOpened DailyClose[] @relation("DailyCloseOpener")
+  dailyClosesClosed DailyClose[] @relation("DailyCloseCloser")
+  purchaseOrders PurchaseOrder[]
+  shiftsOpened CashShift[] @relation("ShiftOpener")
+  shiftsClosed CashShift[] @relation("ShiftCloser")
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  name      String
+  slug      String     @unique
+  icon      String?
+  color     String?
+  active    Boolean    @default(true)
+  sortOrder Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  products Product[]
+}
+
+model Supplier {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String?
+  email     String?
+  address   String?
+  active    Boolean  @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  purchases PurchaseOrder[]
+  ingredients Ingredient[]
+}
+
+model IngredientCategory {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  color     String?
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ingredients Ingredient[]
+
+  @@index([active])
+}
+
+model Ingredient {
+  id            String        @id @default(cuid())
+  name          String
+  stock         Float         @default(0)
+  minStock      Float         @default(0)
+  unit          String        @default("units")
+  cost          Float         @default(0)
+  costHistory   Float[]       @default([])
+  active        Boolean       @default(true)
+  supplierId    String?
+  categoryId    String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  category       IngredientCategory? @relation(fields: [categoryId], references: [id])
+  supplier       Supplier? @relation(fields: [supplierId], references: [id])
+  products       Recipe[]
+  movements      InventoryMovement[]
+  alerts         InventoryAlert[]
+  purchases      PurchaseOrderItem[]
+}
+
+model Recipe {
+  id           String     @id @default(cuid())
+  productId    String
+  ingredientId String
+  quantity     Float      @default(1)
+  unit         String     @default("units")
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  product     Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  ingredient  Ingredient  @relation(fields: [ingredientId], references: [id])
+
+  @@unique([productId, ingredientId])
+  @@index([productId])
+  @@index([ingredientId])
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  cost        Float    @default(0)
+  image       String?
+  active      Boolean  @default(true)
+  categoryId  String
+  isAvailable Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category Category     @relation(fields: [categoryId], references: [id])
+  variants ProductVariant[]
+  extras   ProductExtra[]
+  recipes  Recipe[]
+  items    OrderItem[]
+}
+
+model ProductVariant {
+  id        String  @id @default(cuid())
+  name      String
+  price     Float
+  active    Boolean @default(true)
+  productId String
+
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([productId])
+}
+
+model ProductExtra {
+  id        String  @id @default(cuid())
+  name      String
+  price     Float   @default(0)
+  active    Boolean @default(true)
+  productId String
+
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([productId])
+}
+
+model InventoryMovement {
+  id            String                 @id @default(cuid())
+  type          InventoryMovementType
+  quantity      Float
+  previousStock Float
+  newStock      Float
+  description   String?
+  ingredientId  String
+  userId        String
+  createdAt     DateTime               @default(now())
+
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id])
+  user       User       @relation(fields: [userId], references: [id])
+
+  @@index([ingredientId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model InventoryAlert {
+  id            String    @id @default(cuid())
+  ingredientId  String
+  level         AlertLevel
+  message       String?
+  acknowledged  Boolean   @default(false)
+  acknowledgedBy String?
+  acknowledgedAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id])
+
+  @@index([ingredientId])
+  @@index([acknowledged])
+  @@index([createdAt])
+}
+
+model PurchaseOrder {
+  id            String   @id @default(cuid())
+  supplierId    String
+  total         Float    @default(0)
+  status        String   @default("PENDING")
+  notes         String?
+  userId        String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  supplier Supplier               @relation(fields: [supplierId], references: [id])
+  user     User                   @relation(fields: [userId], references: [id])
+  items    PurchaseOrderItem[]
+}
+
+model PurchaseOrderItem {
+  id              String  @id @default(cuid())
+  purchaseOrderId String
+  ingredientId    String
+  quantity        Float
+  unitCost        Float
+  total           Float
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
+  ingredient    Ingredient    @relation(fields: [ingredientId], references: [id])
+
+  @@index([purchaseOrderId])
+  @@index([ingredientId])
+}
+
+model Table {
+  id        String       @id @default(cuid())
+  number    Int          @unique
+  capacity  Int          @default(4)
+  status    TableStatus  @default(FREE)
+  x         Int          @default(0)
+  y         Int          @default(0)
+  shape     String       @default("circle")
+  active    Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  orders Order[]
+}
+
+enum TableStatus {
+  FREE
+  OCCUPIED
+  WAITING_BILL
+  RESERVED
+}
+
+model Order {
+  id                    String         @id @default(cuid())
+  status                OrderStatus    @default(PENDING)
+  orderType             OrderType      @default(DINE_IN)
+  subtotal              Float          @default(0)
+  discount              Float          @default(0)
+  serviceCharge         Float          @default(0)
+  serviceChargePercentage Float?
+  cardSurcharge         Float          @default(0)
+  cardSurchargePercentage Float?
+  total                 Float          @default(0)
+  paymentMethod         PaymentMethod?
+  paymentStatus         PaymentStatus  @default(PENDING)
+  notes                 String?
+  customerId            String?
+  userId                String
+deliveryId        String?        @unique
+  tableId               String?
+  shiftId               String?
+  estimatedTime         Int?
+  paidAt                DateTime?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  user     User           @relation(fields: [userId], references: [id])
+  customer Customer?      @relation(fields: [customerId], references: [id])
+  delivery Delivery?      @relation(fields: [deliveryId], references: [id])
+  table    Table?         @relation(fields: [tableId], references: [id])
+  shift    CashShift?     @relation(fields: [shiftId], references: [id])
+  items    OrderItem[]
+  payments Payment[]
+
+  @@index([userId])
+  @@index([customerId])
+  @@index([tableId])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([createdAt])
+}
+
+model DailyClose {
+  id                  String        @id @default(cuid())
+  date                DateTime      @default(now())
+  cashTotal           Float         @default(0)
+  cardTotal           Float         @default(0)
+  transferTotal       Float         @default(0)
+  nequiTotal          Float         @default(0)
+  serviceChargeTotal  Float         @default(0)
+  totalSales          Float         @default(0)
+  totalOrders         Int           @default(0)
+  openedAt            DateTime      @default(now())
+  closedAt            DateTime?
+  openedBy            String
+  closedBy            String?
+  notes               String?
+  createdAt           DateTime      @default(now())
+
+  opener User @relation("DailyCloseOpener", fields: [openedBy], references: [id])
+  closer User? @relation("DailyCloseCloser", fields: [closedBy], references: [id])
+
+  @@index([openedBy])
+  @@index([closedBy])
+  @@index([date])
+}
+
+model CashShift {
+  id               String      @id @default(cuid())
+  status           ShiftStatus @default(OPEN)
+  openedBy         String
+  closedBy         String?
+  openingBalance   Float       @default(0)
+  closingBalance   Float?
+  expectedCash     Float?
+  cashDifference   Float?
+  cashTotal        Float       @default(0)
+  cardTotal        Float       @default(0)
+  transferTotal    Float       @default(0)
+  nequiTotal       Float       @default(0)
+  serviceCharge    Float       @default(0)
+  totalSales       Float       @default(0)
+  totalOrders      Int         @default(0)
+  cancelledOrders  Int         @default(0)
+  totalDiscounts   Float       @default(0)
+  notes            String?
+  openedAt         DateTime    @default(now())
+  closedAt         DateTime?
+  createdAt        DateTime    @default(now())
+
+  opener  User    @relation("ShiftOpener", fields: [openedBy], references: [id])
+  closer  User?   @relation("ShiftCloser", fields: [closedBy], references: [id])
+  orders  Order[]
+
+  @@index([status])
+  @@index([openedBy])
+  @@index([openedAt])
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  orderId     String
+  productId   String
+  productName String
+  variantName String?
+  quantity    Int      @default(1)
+  unitPrice   Float
+  totalPrice  Float
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  order   Order    @relation(fields: [orderId], references: [id])
+  product Product   @relation(fields: [productId], references: [id])
+  extras  OrderItemExtra[]
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model OrderItemExtra {
+  id        String    @id @default(cuid())
+  name      String
+  price     Float     @default(0)
+  quantity  Int       @default(1)
+  itemId    String
+
+  item OrderItem @relation(fields: [itemId], references: [id])
+
+  @@index([itemId])
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  orderId       String
+  method        PaymentMethod
+  amount        Float
+  reference     String?
+  status        PaymentStatus @default(PAID)
+  createdAt     DateTime      @default(now())
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String?
+  email     String?
+  address   String?
+  points    Int      @default(0)
+  visits    Int      @default(0)
+  totalSpent Float   @default(0)
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders    Order[]
+  deliveries Delivery[]
+}
+
+model Delivery {
+  id            String       @id @default(cuid())
+  customerId    String
+  address       String
+  phone         String?
+  instructions String?
+  status        OrderStatus  @default(PENDING)
+  estimatedTime Int?
+  deliveredAt   DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id])
+  order    Order?
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  action    String
+  details   String?
+  metadata  String?
+  entity    String?
+  entityId  String?
+  userId    String
+  ip        String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([action])
+  @@index([entity, entityId])
+}

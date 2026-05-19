@@ -1,0 +1,46 @@
+{
+  "name": "paniko-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "main": "electron/main.js",
+  "description": "PANIKO POS - Sistema de punto de venta",
+  "author": "PANIKO <info@paniko.app>",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "electron": "electron .",
+    "electron:dev": "NODE_ENV=development electron .",
+    "electron:build": "electron-builder",
+    "electron:start": "concurrently \"npm run dev\" \"wait-on http://localhost:3000 && npm run electron:dev\""
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "date-fns": "^4.1.0",
+    "framer-motion": "^11.11.11",
+    "lucide-react": "^0.454.0",
+    "next": "^14.2.16",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "recharts": "^2.13.3",
+    "socket.io-client": "^4.8.1",
+    "sonner": "^1.7.1",
+    "tailwind-merge": "^2.5.4",
+    "zustand": "^5.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "autoprefixer": "^10.4.20",
+    "concurrently": "^9.0.0",
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0",
+    "postcss": "^8.4.47",
+    "serve": "^14.2.6",
+    "tailwindcss": "^3.4.14",
+    "typescript": "^5.6.3",
+    "wait-on": "^8.0.0"
+  }
+}

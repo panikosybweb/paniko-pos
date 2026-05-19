@@ -1,0 +1,14 @@
+﻿node_modules/
+.next/
+dist/
+.env
+.env.local
+*.log
+print_temp.txt
+.DS_Store
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/dist-electron/
+backend/node_modules/
+
